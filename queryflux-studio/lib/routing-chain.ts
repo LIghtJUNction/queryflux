@@ -16,10 +16,8 @@ export type ChainItem =
   | {
       id: string;
       kind: "tag";
-      /** Tag key to match. */
-      tagKey: string;
-      /** Tag value to match. Empty string = key-only (any value). */
-      tagValue: string;
+      /** All tags in one rule must match, so they move and save together. */
+      tags: TagRoutingRule["tags"];
       targetGroupId: number | null;
     }
   | { id: string; kind: "regex"; regex: string; targetGroupId: number | null }
@@ -110,24 +108,14 @@ export function routersToChainItems(
       }
       case "tags": {
         // Canonical API shape: `rules` (serde RouterConfig::Tags). Legacy Studio used `tag_rules`.
-        // We expand each tag key in a rule into a separate UI row (one tag per row).
         const tagRules = router.rules ?? router.tag_rules ?? [];
         for (const rule of tagRules) {
           if (!rule || typeof rule !== "object" || !("tags" in rule)) continue;
-          const tr = rule as TagRoutingRule;
+          if (Object.keys(rule.tags).length === 0) continue;
           const gid =
-            (typeof tr.targetGroupId === "number" ? tr.targetGroupId : undefined) ??
-            cellToGroupId(tr.targetGroup ?? tr.target_group, byName);
-          for (const [key, val] of Object.entries(tr.tags)) {
-            const tagValue = val === null || val === undefined ? "" : val;
-            out.push({
-              id: uid(),
-              kind: "tag",
-              tagKey: key,
-              tagValue,
-              targetGroupId: gid,
-            });
-          }
+            (typeof rule.targetGroupId === "number" ? rule.targetGroupId : undefined) ??
+            cellToGroupId(rule.targetGroup ?? rule.target_group, byName);
+          out.push({ id: uid(), kind: "tag", tags: rule.tags, targetGroupId: gid });
         }
         break;
       }
@@ -142,8 +130,7 @@ export function routersToChainItems(
           out.push({
             id: uid(),
             kind: "tag",
-            tagKey: tag,
-            tagValue: "",
+            tags: { [tag]: null },
             targetGroupId: gid,
           });
         }
@@ -249,13 +236,9 @@ export function chainItemsToRouters(items: ChainItem[]): RouterConfigEntry[] {
       }
       case "tag": {
         if (item.targetGroupId == null) continue;
-        const tagRule: TagRoutingRule = {
-          tags: { [item.tagKey]: item.tagValue === "" ? null : item.tagValue },
-          targetGroupId: item.targetGroupId,
-        };
         result.push({
           type: "tags",
-          rules: [tagRule],
+          rules: [{ tags: item.tags, targetGroupId: item.targetGroupId }],
         });
         break;
       }
