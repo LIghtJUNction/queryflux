@@ -14,18 +14,20 @@ export default async function QueriesPage({ searchParams }: Props) {
   const limit = 50;
   const offset = (page - 1) * limit;
 
-  const [queries, engines, clusters] = await Promise.all([
+  const [records, engines, clusters] = await Promise.all([
     getQueries({
       search: params.search,
       status: params.status,
       engine: params.engine,
       cluster_group: params.cluster_group,
-      limit,
+      limit: limit + 1,
       offset,
     }),
     getDistinctEngines().catch(() => [] as string[]),
     getClusters().catch(() => []),
   ]);
+  const hasNextPage = records.length > limit;
+  const queries = records.slice(0, limit);
 
   // Unique group names from live clusters
   const groups = [...new Set(clusters.map((c) => c.group_name))].sort();
@@ -58,7 +60,7 @@ export default async function QueriesPage({ searchParams }: Props) {
           <div className="flex items-center gap-2">
             <span className="text-xs text-slate-400">Page <span className="tabular-nums">{page}</span></span>
             <span className="w-px h-4 bg-slate-200" />
-            <span className="text-xs text-slate-400">Showing <span className="tabular-nums">{queries.length}</span>{queries.length === limit ? "+" : ""} results</span>
+            <span className="text-xs text-slate-400">Showing <span className="tabular-nums">{queries.length}</span>{hasNextPage ? "+" : ""} results</span>
           </div>
         </div>
       </div>
@@ -147,7 +149,7 @@ export default async function QueriesPage({ searchParams }: Props) {
               Previous
             </span>
           )}
-          {queries.length === limit ? (
+          {hasNextPage ? (
             <a
               href={`/queries${filterBase}page=${page + 1}`}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 text-sm text-slate-600 hover:bg-white hover:border-indigo-300 hover:text-indigo-600 transition-all shadow-xs"
