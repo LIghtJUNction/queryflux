@@ -233,7 +233,12 @@ function flatRuleToChainItem(rule: FlatRule): ChainItem {
     case "user":
       return { id, kind: "user", username: rule.username, targetGroupId: rule.targetGroupId };
     case "tag":
-      return { id, kind: "tag", tagKey: rule.tagKey, tagValue: rule.tagValue, targetGroupId: rule.targetGroupId };
+      return {
+        id,
+        kind: "tag",
+        tags: { [rule.tagKey]: rule.tagValue === "" ? null : rule.tagValue },
+        targetGroupId: rule.targetGroupId,
+      };
     case "regex":
       return { id, kind: "regex", regex: rule.regex, targetGroupId: rule.targetGroupId };
     case "protocol":
@@ -276,7 +281,9 @@ function chainItemConditionSummary(item: ChainItem, protocols: typeof PROTOCOLS)
     case "user":
       return item.username;
     case "tag":
-      return item.tagValue ? `${item.tagKey}:${item.tagValue}` : item.tagKey;
+      return Object.entries(item.tags)
+        .map(([key, value]) => (value === null ? key : `${key}:${value}`))
+        .join(" AND ");
     case "regex":
       return item.regex;
     case "protocol":
